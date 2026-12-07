@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gegl-underwater: underwater color correction and marine snow removal for GIMP 3</title>
+<meta name="description" content="Two GEGL filters for GIMP 3: Underwater Color Correction rebuilds the red light the water absorbed and removes its cast and backscatter while open water stays water; Remove Marine Snow takes out strobe-lit specks. Free software, GPL 3.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="gegl-underwater: underwater color correction for GIMP 3">
+<meta property="og:description" content="Rebuilds the red light the water absorbed, removes the water's cast and the veil of backscatter, keeps open water looking like water. Plus a marine snow remover. GEGL filters for GIMP 3, GPL 3.">
+<meta property="og:url" content="https://sandbranch.github.io/gegl-underwater/">
+<meta property="og:image" content="https://sandbranch.github.io/gegl-underwater/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!--
+  The page is a descent. Each section is a little deeper and has lost
+  one more colour from the strip on the left, in the order water takes
+  them: red first, then orange and yellow; green and blue travel
+  furthest. At the bottom the filter puts them back.
+-->
+
+<header class="band d0">
+  <div class="wrap">
+    <div class="strip" aria-hidden="true"><i class="r"></i><i class="o"></i><i class="y"></i><i class="g"></i><i class="b"></i></div>
+    <div class="main">
+      <p class="kicker">GEGL filters for GIMP 3 &middot; <a href="https://github.com/sandbranch">sandbranch</a></p>
+      <h1>gegl-underwater</h1>
+      <p class="lede">An open-source filter for GIMP 3 that restores the colors of
+      underwater photos: it rebuilds the red light that the water absorbed,
+      removes the color cast of the water and the veil of light that the
+      water scatters back, while keeping open water looking like water.</p>
+      <p class="lede2">And a second one that removes marine snow: the bright
+      specks of particles lit by a strobe.</p>
+      <p class="toc">
+        <a href="#does">What it does</a> /
+        <a href="#snow">Marine snow</a> /
+        <a href="#physics">How it works</a> /
+        <a href="#controls">Controls</a> /
+        <a href="#get">Get it</a> /
+        <a href="#credits">Credits</a> /
+        <a href="https://github.com/sandbranch/gegl-underwater">Source</a>
+      </p>
+    </div>
+    <aside class="log">
+      <h2>Log</h2>
+      <dl>
+        <dt>Operations</dt>
+        <dd><code>underwater:correct</code><br><code>underwater:marine-snow</code></dd>
+        <dt>In GIMP</dt>
+        <dd>Colors &rsaquo; Underwater Color Correction...<br>Filters &rsaquo; Enhance &rsaquo; Remove Marine Snow...</dd>
+        <dt>Status</dt>
+        <dd>Marine snow works. Color correction works in a first version.</dd>
+        <dt>Release</dt>
+        <dd>0.1.0 being prepared; build from source for now.</dd>
+        <dt>License</dt>
+        <dd>GPL 3 or later</dd>
+      </dl>
+    </aside>
+  </div>
+</header>
+
+<section class="band d1" id="does">
+  <div class="wrap">
+    <div class="strip" aria-hidden="true"><i class="r gone"></i><i class="o"></i><i class="y"></i><i class="g"></i><i class="b"></i><span class="lost">red goes first</span></div>
+    <div class="main">
+      <h2><span class="no">01</span> What it does</h2>
+      <p>Water does two different things to light. It <b>absorbs</b> it on
+      the way from the subject to the camera: red first, then orange and
+      yellow, while blue and green travel furthest. And it <b>scatters</b>
+      ambient light back towards the camera, a veil of the water's own
+      color that grows with distance.</p>
+      <p>A global white balance treats the whole photo as lit by one colored
+      light. It turns open water gray and lit areas pink, the classic
+      complaint. Boosting red alone brightens noise in a channel that holds
+      little signal. So <code>underwater:correct</code> keeps the steps
+      apart: backscatter first, then the lost red, then what cast is left.</p>
+      <p>A photo also has <b>two layers</b>, as underwater photographers
+      know: a strobe-lit foreground that is about daylight-balanced, and an
+      ambient-lit background that has lost its red. The corrections for
+      water act on the ambient layer, so strobe-lit subjects do not turn
+      red. This is where global filters fail.</p>
+      <p>It runs as a non-destructive filter in GIMP, with on-canvas
+      preview, split view and presets, and it stays editable in the layer's
+      filter list. It works at any precision (8 or 16 bit, float), in
+      linear light, and uses only the pixels: no depth map, no calibration
+      target, no training data, no metadata.</p>
+      <p class="aside">Tested on 42 freely licensed photos from Wikimedia
+      Commons: blue and green water, wrecks, kelp, reefs, strobe-lit
+      subjects and neutral references, listed in
+      <a href="https://github.com/sandbranch/gegl-underwater/blob/main/tests/images/manifest.json">tests/images/manifest.json</a>
+      with author and license. Before/after examples will come here once
+      results are published with their credits.</p>
+    </div>
+    <aside class="log">
+      <h2>Not this</h2>
+      <p>No neural network, no blurriness depth map, no 8-bit recipe of
+      gains and ranked stretches: <a href="https://github.com/sandbranch/gegl-underwater/blob/main/docs/design.md#patents">design.md</a>
+      says which patents it stays clear of and how.</p>
+      <h2>Speed</h2>
+      <p>0.7 s inside the operation on a 6000 x 4000 photo (24 threads).</p>
+    </aside>
+  </div>
+</section>
+
+<section class="band d2" id="snow">
+  <div class="wrap">
+    <div class="strip" aria-hidden="true"><i class="r gone"></i><i class="o gone"></i><i class="y"></i><i class="g"></i><i class="b"></i><span class="lost">then orange</span></div>
+    <div class="main">
+      <h2><span class="no">02</span> Remove Marine Snow</h2>
+      <p><code>underwater:marine-snow</code> removes the bright specks of
+      particles lit by a strobe and leaves the rest of the photo alone. It
+      follows Farhadifard et al. (2017): find the specks, then fill only
+      them, so everything else stays sharp. Their patch tests are replaced
+      by faster stand-ins that do the same job:</p>
+      <ol class="steps">
+        <li><b>Bright and small:</b> what stands out above its
+        surroundings and is smaller than the speck size.</li>
+        <li><b>Colorless light:</b> the light the speck <i>adds</i> must be
+        nearly neutral. Marine snow is strobe light on top of what is behind
+        it, so specks over blue water look blue-white and are still caught.</li>
+        <li><b>Isolated:</b> few other spots close by. Grains in sand are
+        many spots together and are kept.</li>
+        <li><b>The whole speck:</b> detection grows into the soft edge, so
+        no faint rings remain.</li>
+        <li><b>Fill:</b> the median of the neighbors that look like what is
+        behind the speck, so a small dark eye under a speck survives.</li>
+      </ol>
+      <div class="figure">
+        <div class="snow" aria-hidden="true"></div>
+        <p class="cap">On the synthetic test scene in
+        <a href="https://github.com/sandbranch/gegl-underwater/tree/main/tests/marine-snow">tests/marine-snow</a>:
+        374 of 384 visible specks no longer visible, 0.03&nbsp;% of the sand
+        and 0.06&nbsp;% of the fish changed, a large white object untouched.
+        1 to 2 s on 24 megapixels. (The dots above are only a drawing.)</p>
+      </div>
+    </div>
+    <aside class="log">
+      <h2>Controls</h2>
+      <dl>
+        <dt>Speck size</dt><dd>5 px</dd>
+        <dt>Threshold</dt><dd>0.08</dd>
+        <dt>Texture protection</dt><dd>0.5</dd>
+        <dt>Color tolerance</dt><dd>0.35</dd>
+        <dt>Show what is removed</dt><dd>paints replaced pixels magenta, for tuning</dd>
+      </dl>
+      <h2>Not yet</h2>
+      <p>Strobe reflections (larger bright circles) are left alone, as in
+      the paper. Real photos still to check: small white fish, plankton
+      that belongs to the subject, specks on busy reef.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="band d3" id="physics">
+  <div class="wrap">
+    <div class="strip" aria-hidden="true"><i class="r gone"></i><i class="o gone"></i><i class="y gone"></i><i class="g"></i><i class="b"></i><span class="lost">then yellow</span></div>
+    <div class="main">
+      <h2><span class="no">03</span> How it works</h2>
+      <p>The starting point is Akkaynak and Treibitz's revised image formation
+      model (CVPR 2018): the direct signal and the backscatter have
+      <i>different</i> coefficients, so they are removed in separate steps
+      with separate controls.</p>
+      <p class="eq" role="math" aria-label="I equals J times e to the minus beta D z, plus B infinity times one minus e to the minus beta B z">
+        I = J&middot;e<sup>&minus;&beta;<sup>D</sup>z</sup> + B<sup>&infin;</sup>&middot;(1 &minus; e<sup>&minus;&beta;<sup>B</sup>z</sup>)
+      </p>
+      <ol class="pipeline">
+        <li><b>Water color.</b> A quadtree search for the bluest, greenest,
+        smoothest block (after Kim et al. 2013), then a map of the open
+        water's color across the frame, because water is lighter and greener
+        near the surface and darker and bluer below.</li>
+        <li><b>Transmission.</b> The dark channel on green and blue (UDCP,
+        Drews et al.), refined twice with a guided filter (He et al.) so
+        subjects get few halos.</li>
+        <li><b>Subject and veil.</b> The veil is taken off to measure the
+        subject; <i>Backscatter removal</i> decides how much of it stays,
+        <i>Clarity</i> how much distant contrast comes back.</li>
+        <li><b>Red, and blue for green water,</b> rebuilt from green after
+        Ancuti et al. (TIP 2018, Eq. 4), weighted so pixels that already have
+        red (the strobe-lit layer) get little or none.</li>
+        <li><b>White balance</b> by shades of gray over the restored subject,
+        with gains kept physically possible: water never adds red.</li>
+        <li><b>Keep water color.</b> The kept veil holds the water's own hue
+        and lightness; in green water it is turned towards sea blue, as
+        divers' own recipes do (after Lin, Sun and Ye 2024).</li>
+      </ol>
+      <p>Every step, every formula and the things that were tried and did
+      not work are written down in
+      <a href="https://github.com/sandbranch/gegl-underwater/blob/main/docs/design.md">docs/design.md</a>;
+      the literature, tools and patents in
+      <a href="https://github.com/sandbranch/gegl-underwater/blob/main/docs/research.md">docs/research.md</a>.</p>
+    </div>
+    <aside class="log">
+      <h2>Known issues</h2>
+      <ul>
+        <li>Very green water over a reef: the reef can go gray while the
+        water stays bright green.</li>
+        <li>Open water comes out darker than in the photo.</li>
+        <li>Bluish white rock in blue water can keep a slight lavender
+        tint.</li>
+        <li>A faint glow can remain around subjects against open water.</li>
+      </ul>
+      <p>The full list is in design.md. A better transmission estimate is
+      being tried on the branch <code>transmission-surface</code>.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="band d4" id="controls">
+  <div class="wrap">
+    <div class="strip" aria-hidden="true"><i class="r gone"></i><i class="o gone"></i><i class="y gone"></i><i class="g"></i><i class="b"></i><span class="lost">green and blue travel furthest</span></div>
+    <div class="main">
+      <h2><span class="no">04</span> Controls</h2>
+      <p>Colors &rsaquo; Underwater Color Correction... The defaults are a
+      first tuning on the test photos.</p>
+      <table class="ctl">
+        <thead><tr><th>Control</th><th>Range</th><th>Default</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Red restoration</td><td>0 to 2</td><td>1.0</td><td>Rebuild absorbed red from green</td></tr>
+          <tr><td>Blue restoration</td><td>0 to 2</td><td>0.0</td><td>Same for blue, for green water</td></tr>
+          <tr><td>White balance</td><td>on/off</td><td>on</td><td>Remove the remaining cast</td></tr>
+          <tr><td>Estimate the water color</td><td>on/off</td><td>on</td><td>Find the water color in the photo</td></tr>
+          <tr><td>Water color</td><td>color</td><td><span class="chip" style="background:#1e6478"></span>#1e6478</td><td>Picked water color when estimation is off</td></tr>
+          <tr><td>Backscatter removal</td><td>0 to 1</td><td>0.5</td><td>Remove the veil of scattered light</td></tr>
+          <tr><td>Clarity</td><td>0 to 1</td><td>0.5</td><td>Bring back contrast in the distance</td></tr>
+          <tr><td>Keep water color</td><td>0 to 1</td><td>0.5</td><td>Keep open water looking like water</td></tr>
+        </tbody>
+      </table>
+      <p class="aside">Red noise: rebuilding a weak red channel also
+      rebuilds its noise. Until a denoise step is built in, the plan
+      suggests stacking Wavelet Denoise (CIELAB, strong a*/b*, gentle L*)
+      after this filter.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band d5" id="get">
+  <div class="wrap">
+    <div class="strip" aria-hidden="true"><i class="r gone"></i><i class="o gone"></i><i class="y gone"></i><i class="g gone"></i><i class="b"></i><span class="lost">only blue is left</span></div>
+    <div class="main">
+      <h2><span class="no">05</span> Get it</h2>
+      <p>A first release, 0.1.0, is being prepared but is not published yet.
+      Until it is, build from source.</p>
+      <h3>Requirements</h3>
+      <ul>
+        <li>GIMP 3, the native build (not the Flatpak or Snap).</li>
+        <li>GEGL development files, 0.4.62 or newer (they come with GIMP's).</li>
+        <li>meson, ninja and a C compiler.</li>
+      </ul>
+      <h3>Build and install</h3>
+      <p>On Debian and Ubuntu:</p>
+<pre><code>sudo apt install gimp libgimp-3.0-dev meson ninja-build
+git clone https://github.com/sandbranch/gegl-underwater
+cd gegl-underwater
+meson setup build -Dmoduledir=$HOME/.local/share/gegl-0.4/plug-ins
+ninja -C build install</code></pre>
+      <p>The operations go into your GEGL folder, where GIMP loads them at
+      start. Restart GIMP after installing. Or do the same through
+      <a href="https://github.com/sandbranch/gimp-devtools">gimp-devtools</a>,
+      which finds the folder itself:</p>
+<pre><code>gimp-build.sh . meson setup build -Dmoduledir=\$GEGL_OPDIR
+gimp-build.sh . ninja -C build install</code></pre>
+      <h3>Tests</h3>
+      <p><code>tests/check.sh</code> runs pass/fail tests of both operations
+      on synthetic images and needs no photos, network or display;
+      <code>tests/gimp-check.sh</code> runs both filters in GIMP without a
+      window, against plain GEGL. The tests also need python3-gi with
+      GEGL's introspection data (gir1.2-gegl-0.4).</p>
+    </div>
+    <aside class="log">
+      <h2>Links</h2>
+      <ul class="plain">
+        <li><a href="https://github.com/sandbranch/gegl-underwater">Source on GitHub</a></li>
+        <li><a href="https://github.com/sandbranch/gegl-underwater/issues">Issues</a></li>
+        <li><a href="https://github.com/sandbranch/gegl-underwater/blob/main/PLAN.md">PLAN.md</a></li>
+        <li><a href="https://github.com/sandbranch/gegl-underwater/blob/main/docs/design.md">design.md</a></li>
+        <li><a href="https://github.com/sandbranch/gegl-underwater/blob/main/docs/research.md">research.md</a></li>
+      </ul>
+      <h2>Your photos</h2>
+      <p>Real dive photos help most: shallow and deep, blue and green water,
+      ambient and strobe, something white or gray in frame. See
+      <a href="https://github.com/sandbranch/gegl-underwater/blob/main/tests/images/README.md">tests/images</a>,
+      or open an issue.</p>
+    </aside>
+  </div>
+</section>
+
+<footer class="band d6" id="credits">
+  <div class="wrap">
+    <div class="strip" aria-hidden="true"><i class="r back"></i><i class="o back"></i><i class="y back"></i><i class="g"></i><i class="b"></i><span class="lost">put back</span></div>
+    <div class="main">
+      <h2><span class="no">06</span> Credits and lineage</h2>
+      <p>This is original code, written from published physics and methods.
+      The ideas it stands on:</p>
+      <ul class="refs">
+        <li>Derya Akkaynak and Tali Treibitz, <i>A Revised Underwater Image
+        Formation Model</i>, CVPR 2018
+        (<a href="https://doi.org/10.1109/CVPR.2018.00703">doi</a>), and
+        <a href="https://doi.org/10.1109/CVPR.2019.00178">Sea-thru</a>, CVPR
+        2019: backscatter and color loss are separate effects.</li>
+        <li>Ancuti et al., <i>Color Balance and Fusion for Underwater
+        Image Enhancement</i>, TIP 2018
+        (<a href="https://doi.org/10.1109/TIP.2017.2759252">doi</a>): the red
+        compensation.</li>
+        <li>Drews et al., UDCP, ICCV Workshops 2013
+        (<a href="https://doi.org/10.1109/ICCVW.2013.113">doi</a>); He et
+        al., the guided filter; Kim et al. 2013, the quadtree search for the
+        water.</li>
+        <li>Farhadifard, Radolko and Freiherr von Lukas, <i>Single Image
+        Marine Snow Removal based on a Supervised Median Filtering
+        Scheme</i>, VISAPP 2017
+        (<a href="https://doi.org/10.5220/0006261802800287">doi</a>).</li>
+        <li>Lin, Sun and Ye, Frontiers in Marine Science 2024
+        (<a href="https://doi.org/10.3389/fmars.2024.1457190">doi</a>): the
+        water's cast taken out at every distance.</li>
+        <li>Finlayson and Trezzi 2004, shades of gray; Berman et al.,
+        haze-lines, for working in linear light.</li>
+        <li>Underwater photographers' own practice, in particular Alex
+        Mustard's two layers of strobe and ambient light
+        (<a href="https://www.divephotoguide.com/underwater-photography-techniques/article/balancing-ambient-strobe-light-underwater-photography">DivePhotoGuide</a>).</li>
+      </ul>
+      <h3>Before this, in GIMP</h3>
+      <p>The free tools that came first, none of which runs in GIMP 3: the
+      2006 Script-Fu "Under Water red correction" (the "Mandrake method" of
+      red layers and blend modes), and edouardklein's 2014
+      <a href="https://gist.github.com/edouardklein/6fef6a268c8117a2b7ba">UnderwaterCorrection.py</a>,
+      which stretches red to its 99.9th percentile. Outside GIMP,
+      <a href="https://github.com/bornfree/dive-color-corrector">dive-color-corrector</a>
+      (GPL 3). This project carries that idea on, with the newer physics
+      above.</p>
+      <h3>License</h3>
+      <p>GPL version 3 or later, see
+      <a href="https://github.com/sandbranch/gegl-underwater/blob/main/COPYING">COPYING</a>.
+      Part of <a href="https://github.com/sandbranch">sandbranch</a>, GIMP 3
+      plug-ins and GEGL filters.</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
