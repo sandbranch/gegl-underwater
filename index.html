@@ -56,7 +56,7 @@
         <dt>Status</dt>
         <dd>Marine snow works. Color correction works in a first version.</dd>
         <dt>Release</dt>
-        <dd>0.1.0 being prepared; build from source for now.</dd>
+        <dd><a href="#get">0.1.0</a>, Linux x86_64 build or source</dd>
         <dt>License</dt>
         <dd>GPL 3 or later</dd>
       </dl>
@@ -243,15 +243,26 @@
     <div class="strip" aria-hidden="true"><i class="r gone"></i><i class="o gone"></i><i class="y gone"></i><i class="g gone"></i><i class="b"></i><span class="lost">only blue is left</span></div>
     <div class="main">
       <h2><span class="no">05</span> Get it</h2>
-      <p>A first release, 0.1.0, is being prepared but is not published yet.
-      Until it is, build from source.</p>
+      <h3>Download</h3>
+      <p>Release 0.1.0:
+      <a href="https://github.com/sandbranch/gegl-underwater/releases/download/v0.1.0/gegl-underwater-0.1.0-linux-x86_64.tar.gz"><code>gegl-underwater-0.1.0-linux-x86_64.tar.gz</code></a>
+      (<a href="https://github.com/sandbranch/gegl-underwater/releases/download/v0.1.0/SHA256SUMS">SHA256SUMS</a>,
+      <a href="https://github.com/sandbranch/gegl-underwater/releases/tag/v0.1.0">release notes</a>).
+      Extract it into your home folder and restart GIMP:</p>
+<pre><code>tar -xzf gegl-underwater-0.1.0-linux-x86_64.tar.gz -C ~</code></pre>
+      <p>That puts the operations in
+      <code>~/.local/share/gegl-0.4/plug-ins/gegl-underwater/</code>;
+      <code>INSTALL.txt</code> there says how to uninstall. Built on Ubuntu
+      26.04.1 LTS (x86_64) against GIMP 3.2.8 and GEGL 0.4.72, for the native
+      GIMP (not the Flatpak or Snap), and checked only there. On other
+      systems, build from source as below.</p>
       <h3>Requirements</h3>
       <ul>
         <li>GIMP 3, the native build (not the Flatpak or Snap).</li>
         <li>GEGL development files, 0.4.62 or newer (they come with GIMP's).</li>
         <li>meson, ninja and a C compiler.</li>
       </ul>
-      <h3>Build and install</h3>
+      <h3>Build from source</h3>
       <p>On Debian and Ubuntu:</p>
 <pre><code>sudo apt install gimp libgimp-3.0-dev meson ninja-build
 git clone https://github.com/sandbranch/gegl-underwater
